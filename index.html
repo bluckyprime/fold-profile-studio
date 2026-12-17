@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#071321">
+<title>BLUCKY PRIME | Fold Profile Studio</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#071321;color:#e8f4ff;font-family:Arial,sans-serif}
+button,input{font:inherit}
+button{
+ border:1px solid #294866;background:#10243a;color:#dceeff;
+ border-radius:8px;padding:9px 12px;font-size:12px;
+ cursor:pointer;white-space:nowrap
+}
+button.active{background:#087fc9;border-color:#47baff;color:white}
+button:active{transform:scale(.97)}
+#app{height:100dvh;display:flex;flex-direction:column}
+header{
+ height:48px;flex-shrink:0;display:flex;align-items:center;
+ justify-content:space-between;padding:0 12px;
+ background:#0b1b2c;border-bottom:1px solid #203c56
+}
+.brand{font-size:14px;font-weight:800;letter-spacing:1px}
+.brand span{color:#38baff}
+#saveState{font-size:10px;color:#80b6d9}
+#toolbar{
+ display:flex;gap:6px;overflow-x:auto;flex-shrink:0;
+ padding:9px;background:#0a1929;border-bottom:1px solid #203c56;
+ scrollbar-width:thin
+}
+.tool{min-width:66px;text-align:center}
+.tool small{display:block;font-size:9px;margin-top:3px;color:#9cb8d2}
+#workspace{position:relative;flex:1;min-height:0;background:#050d17}
+#svg{
+ display:block;width:100%;height:100%;
+ touch-action:none;user-select:none
+}
+#bottom{
+ flex-shrink:0;background:#0a1929;border-top:1px solid #203c56;
+ padding:8px 10px;display:flex;align-items:center;
+ justify-content:space-between;gap:8px;flex-wrap:wrap
+}
+.group{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.info{font-size:10px;color:#91abc4}
+#props{
+ position:absolute;left:10px;right:10px;bottom:10px;
+ background:#10243aee;border:1px solid #315573;border-radius:10px;
+ padding:10px;display:none;z-index:5;font-size:12px
+}
+#props button{margin:3px}
+#fileInput{display:none}
+#jsonInput{display:none}
+#help{
+ position:absolute;top:10px;left:10px;max-width:230px;
+ padding:8px 10px;background:#10243acc;
+ border:1px solid #294866;border-radius:8px;
+ font-size:10px;color:#a9c4dc;pointer-events:none
+}
+#toast{
+ position:absolute;top:10px;right:10px;max-width:65%;
+ background:#087fc9;color:white;padding:9px 12px;
+ border-radius:8px;font-size:11px;display:none;z-index:10
+}
+@media(min-width:800px){
+ #toolbar{justify-content:center}
+ .tool{min-width:78px}
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<header>
+ <div class="brand">BLUCKY <span>PRIME</span> / FOLD STUDIO</div>
+ <div id="saveState">READY</div>
+</header>
+
+<div id="toolbar">
+ <button class="tool active" data-tool="line">╱<small>LINE</small></button>
+ <button class="tool" data-tool="select">↖<small>SELECT</small></button>
+ <button class="tool" data-tool="nodes">◇<small>NODES</small></button>
+ <button class="tool" data-tool="free">〰<small>FREEHAND</small></button>
+ <button class="tool" data-tool="pan">✥<small>PAN</small></button>
+ <button class="tool" data-tool="erase">⌫<small>ERASER</small></button>
+ <button id="undo">↶<small>UNDO</small></button>
+ <button id="redo">↷<small>REDO</small></button>
+ <button id="delete">✕<small>DELETE</small></button>
+ <button id="duplicate">▣<small>DUPLICATE</small></button>
+</div>
+
+<div id="workspace">
+ <svg id="svg" viewBox="0 0 1200 800"
+      xmlns="http://www.w3.org/2000/svg">
+  <defs>
+   <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+    <path d="M 40 0 L 0 0 0 40" fill="none"
+          stroke="#193047" stroke-width="1"/>
+   </pattern>
+  </defs>
+  <rect width="1200" height="800" fill="#07111e"/>
+  <g id="world">
+   <rect x="-10000" y="-10000" width="20000" height="20000"
+         fill="url(#grid)" id="gridRect"/>
+   <g id="objects"></g>
+   <g id="overlay"></g>
+  </g>
+ </svg>
+
+ <div id="help">LINE: drag to draw a straight line.<br>
+ SELECT: drag an object.<br>
+ NODES: move individual points.<br>
+ TWO FINGERS: pan and pinch zoom.</div>
+ <div id="toast"></div>
+
+ <div id="props">
+  <b>SELECTED OBJECT</b>
+  <div id="selectedInfo"></div>
+  <button id="bringFront">BRING TO FRONT</button>
+  <button id="sendBack">SEND TO BACK</button>
+  <button id="closeProps">CLOSE</button>
+ </div>
+</div>
+
+<div id="bottom">
+ <div class="group">
+  <button id="zoomOut">−</button>
+  <span id="zoomLabel" class="info">100%</span>
+  <button id="zoomIn">+</button>
+  <button id="fit">FIT</button>
+ </div>
+ <div class="group">
+  <button id="gridToggle" class="active">GRID</button>
+  <button id="snapToggle">SNAP OFF</button>
+  <button id="export">EXPORT JSON</button>
+  <button id="import">IMPORT</button>
+ </div>
+ <div class="group">
+  <button id="exportSVG">SVG</button>
+  <button id="reset">RESET</button>
+ </div>
+</div>
+
+<input id="fileInput" type="file" accept=".json,application/json">
+<input id="jsonInput" type="file" accept=".json,application/json">
+
+</div>
+
+<script>
+(() => {
+"use strict";
+
+const svg = document.getElementById("svg");
+const world = document.getElementById("world");
+const objectLayer = document.getElementById("objects");
+const overlay = document.getElementById("overlay");
+const toastBox = document.getElementById("toast");
+
+let objects = [];
+let selected = null;
+let tool = "line";
+let zoom = 1, tx = 0, ty = 0;
+let showGrid = true, snap = false;
+let history = [], future = [];
+let pointers = new Map();
+let gesture = null;
+let action = null;
+let objectCounter = 1;
+
+const NS = "http://www.w3.org/2000/svg";
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+function toast(msg){
+ toastBox.textContent=msg;
+ toastBox.style.display="block";
+ clearTimeout(toastBox._timer);
+ toastBox._timer=setTimeout(()=>toastBox.style.display="none",2200);
+}
+
+function screenPoint(e){
+ const p=svg.createSVGPoint();
+ p.x=e.clientX;p.y=e.clientY;
+ return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+function worldPoint(e){
+ const p=screenPoint(e);
+ let q={x:(p.x-tx)/zoom,y:(p.y-ty)/zoom};
+ if(snap){q.x=Math.round(q.x/10)*10;q.y=Math.round(q.y/10)*10}
+ return q;
+}
+
+function applyTransform(){
+ world.setAttribute("transform",`translate(${tx} ${ty}) scale(${zoom})`);
+ document.getElementById("zoomLabel").textContent=Math.round(zoom*100)+"%";
+}
+
+function saveHistory(){
+ history.push(JSON.stringify(objects));
+ if(history.length>80)history.shift();
+ future=[];
+}
+
+function restore(data){
+ objects=JSON.parse(data);
+ selected=null;
+ render();
+}
+
+function undo(){
+ if(!history.length)return toast("Nothing to undo");
+ future.push(JSON.stringify(objects));
+ restore(history.pop());
+}
+function redo(){
+ if(!future.length)return toast("Nothing to redo");
+ history.push(JSON.stringify(objects));
+ restore(future.pop());
+}
+
+function el(tag,attrs,parent){
+ const n=document.createElementNS(NS,tag);
+ for(const k in attrs)n.setAttribute(k,attrs[k]);
+ parent.appendChild(n);return n;
+}
+
+function pathData(o){
+ if(o.type==="line"){
+  return `M ${o.points[0].x} ${o.points[0].y} L ${o.points[1].x} ${o.points[1].y}`;
+ }
+ return o.points.map((p,i)=>(i?"L ":"M ")+p.x+" "+p.y).join(" ");
+}
+
+function render(){
+ objectLayer.innerHTML="";
+ overlay.innerHTML="";
+
+ if(!showGrid)document.getElementById("gridRect").style.display="none";
+ else document.getElementById("gridRect").style.display="";
+
+ for(const o of objects){
+  const g=el("g",{"data-id":o.id},objectLayer);
+  el("path",{
+   d:pathData(o),fill:"none",
+   stroke:o.id===selected?"#ffffff":(o.color||"#36baff"),
+   "stroke-width":o.id===selected?5:4,
+   "stroke-linecap":"round","stroke-linejoin":"round",
+   "vector-effect":"non-scaling-stroke"
+  },g);
+
+  if(o.id===selected){
+   o.points.forEach(p=>{
+    el("circle",{
+     cx:p.x,cy:p.y,r:7,fill:"#f4fbff",
+     stroke:"#078bd7","stroke-width":3,
+     "vector-effect":"non-scaling-stroke"
+    },overlay);
+   });
+  }
+ }
+
+ applyTransform();
+ updateProps();
+}
+
+function updateProps(){
+ const box=document.getElementById("props");
+ if(selected===null){box.style.display="none";return}
+ const o=objects.find(x=>x.id===selected);
+ if(!o){selected=null;box.style.display="none";return}
+ box.style.display="block";
+ document.getElementById("selectedInfo").textContent=
+  o.type.toUpperCase()+" · "+o.points.length+" POINTS · "+o.id;
+}
+
+function distanceToSegment(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y;
+ const l=dx*dx+dy*dy;
+ if(!l)return Math.hypot(p.x-a.x,p.y-a.y);
+ const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/l,0,1);
+ return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+}
+
+function hitTest(p){
+ let best=null,dist=Infinity;
+ for(let i=objects.length-1;i>=0;i--){
+  const o=objects[i];
+  for(let j=1;j<o.points.length;j++){
+   const d=distanceToSegment(p,o.points[j-1],o.points[j]);
+   if(d<dist){dist=d;best=o}
+  }
+ }
+ return dist<18/zoom?best:null;
+}
+
+function nearestNode(p){
+ const o=objects.find(x=>x.id===selected);
+ if(!o)return -1;
+ let best=-1,dist=Infinity;
+ o.points.forEach((q,i)=>{
+  const d=Math.hypot(p.x-q.x,p.y-q.y);
+  if(d<dist){dist=d;best=i}
+ });
+ return dist<25/zoom?best:-1;
+}
+
+function setTool(t){
+ tool=t;
+ document.querySelectorAll("[data-tool]").forEach(b=>
+  b.classList.toggle("active",b.dataset.tool===t)
+ );
+ document.getElementById("saveState").textContent=t.toUpperCase();
+}
+
+document.querySelectorAll("[data-tool]").forEach(b=>{
+ b.addEventListener("click",()=>setTool(b.dataset.tool));
+});
+
+function pointerDistance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function midpoint(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+
+svg.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ svg.setPointerCapture(e.pointerId);
+ const p=screenPoint(e);
+ pointers.set(e.pointerId,p);
+
+ // Two-finger gesture: cancel drawing and switch to viewport control.
+ if(pointers.size===2){
+  action=null;
+  const arr=[...pointers.values()];
+  const c=midpoint(arr[0],arr[1]);
+  const w={x:(c.x-tx)/zoom,y:(c.y-ty)/zoom};
+  gesture={
+   distance:pointerDistance(arr[0],arr[1]),
+   zoom,tx,ty,world:w
+  };
+  return;
+ }
+ if(pointers.size>2)return;
+
+ const w=worldPoint(e);
+
+ if(tool==="line"){
+  saveHistory();
+  const o={id:"shape-"+objectCounter++,type:"line",
+   color:"#36baff",points:[w,{...w}]};
+  objects.push(o);selected=o.id;
+  action={type:"draw",id:o.id};
+ }
+ else if(tool==="free"){
+  saveHistory();
+  const o={id:"shape-"+objectCounter++,type:"path",
+   color:"#36baff",points:[w]};
+  objects.push(o);selected=o.id;
+  action={type:"free",id:o.id};
+ }
+ else if(tool==="pan"){
+  action={type:"pan",start:p,tx,ty};
+ }
+ else if(tool==="select"){
+  const o=hitTest(w);
+  if(o){
+   selected=o.id;
+   saveHistory();
+   action={type:"move",start:w,
+    original:o.points.map(p=>({...p})),id:o.id};
+  }else{
+   selected=null;action=null;
+  }
+ }
+ else if(tool==="nodes"){
+  const o=objects.find(x=>x.id===selected);
+  if(o){
+   const n=nearestNode(w);
+   if(n>=0){
+    saveHistory();action={type:"node",id:o.id,index:n};
+   }else{
+    const hit=hitTest(w);
+    if(hit){selected=hit.id;action=null}
+   }
+  }else{
+   const hit=hitTest(w);
+   if(hit)selected=hit.id;
+  }
+ }
+ else if(tool==="erase"){
+  const o=hitTest(w);
+  if(o){saveHistory();objects=objects.filter(x=>x.id!==o.id);
+   if(selected===o.id)selected=null}
+ }
+ render();
+});
+
+svg.addEventListener("pointermove",e=>{
+ if(!pointers.has(e.pointerId))return;
+ const p=screenPoint(e);
+ pointers.set(e.pointerId,p);
+
+ if(pointers.size>=2 && gesture){
+  const arr=[...pointers.values()];
+  const c=midpoint(arr[0],arr[1]);
+  const d=pointerDistance(arr[0],arr[1]);
+  const nextZoom=clamp(gesture.zoom*d/Math.max(1,gesture.distance),0.2,6);
+  tx=c.x-gesture.world.x*nextZoom;
+  ty=c.y-gesture.world.y*nextZoom;
+  zoom=nextZoom;
+  applyTransform();
+  return;
+ }
+
+ if(!action)return;
+ const w=worldPoint(e);
+
+ if(action.type==="draw"){
+  const o=objects.find(x=>x.id===action.id);
+  if(o)o.points[1]=w;
+ }
+ else if(action.type==="free"){
+  const o=objects.find(x=>x.id===action.id);
+  if(o){
+   const last=o.points[o.points.length-1];
+   if(Math.hypot(w.x-last.x,w.y-last.y)>3/zoom)o.points.push(w);
+  }
+ }
+ else if(action.type==="pan"){
+  const dx=p.x-action.start.x,dy=p.y-action.start.y;
+  tx=action.tx+dx;ty=action.ty+dy;
+  applyTransform();return;
+ }
+ else if(action.type==="move"){
+  const o=objects.find(x=>x.id===action.id);
+  if(o){
+   const dx=w.x-action.start.x,dy=w.y-action.start.y;
+   o.points=action.original.map(q=>({x:q.x+dx,y:q.y+dy}));
+  }
+ }
+ else if(action.type==="node"){
+  const o=objects.find(x=>x.id===action.id);
+  if(o)o.points[action.index]=w;
+ }
+ render();
+});
+
+function finishPointer(e){
+ pointers.delete(e.pointerId);
+ if(pointers.size<2)gesture=null;
+ if(pointers.size===0){
+  action=null;
+  render();
+ }
+}
+svg.addEventListener("pointerup",finishPointer);
+svg.addEventListener("pointercancel",finishPointer);
+
+// Add a new node to the nearest segment by double tapping.
+svg.addEventListener("dblclick",e=>{
+ if(tool!=="nodes"||selected===null)return;
+ const p=worldPoint(e),o=objects.find(x=>x.id===selected);
+ if(!o)return;
+ let best=Infinity,index=-1;
+ for(let i=1;i<o.points.length;i++){
+  const d=distanceToSegment(p,o.points[i-1],o.points[i]);
+  if(d<best){best=d;index=i}
+ }
+ if(index>=0&&best<30/zoom){
+  saveHistory();o.points.splice(index,0,p);render();
+  toast("Point added");
+ }
+});
+
+function zoomAt(factor){
+ const c={x:600,y:400};
+ const wx=(c.x-tx)/zoom,wy=(c.y-ty)/zoom;
+ zoom=clamp(zoom*factor,.2,6);
+ tx=c.x-wx*zoom;ty=c.y-wy*zoom;
+ applyTransform();
+}
+document.getElementById("zoomIn").onclick=()=>zoomAt(1.2);
+document.getElementById("zoomOut").onclick=()=>zoomAt(1/1.2);
+
+document.getElementById("fit").onclick=()=>{
+ if(!objects.length){zoom=1;tx=0;ty=0;applyTransform();return}
+ const pts=objects.flatMap(o=>o.points);
+ const minX=Math.min(...pts.map(p=>p.x)),maxX=Math.max(...pts.map(p=>p.x));
+ const minY=Math.min(...pts.map(p=>p.y)),maxY=Math.max(...pts.map(p=>p.y));
+ const w=Math.max(1,maxX-minX),h=Math.max(1,maxY-minY);
+ zoom=Math.min(1000/w,650/h,2);
+ tx=600-(minX+maxX)/2*zoom;
+ ty=400-(minY+maxY)/2*zoom;
+ applyTransform();
+};
+
+document.getElementById("gridToggle").onclick=e=>{
+ showGrid=!showGrid;e.target.classList.toggle("active",showGrid);render();
+};
+document.getElementById("snapToggle").onclick=e=>{
+ snap=!snap;e.target.textContent=snap?"SNAP ON":"SNAP OFF";
+ e.target.classList.toggle("active",snap);
+};
+
+document.getElementById("undo").onclick=undo;
+document.getElementById("redo").onclick=redo;
+
+document.getElementById("delete").onclick=()=>{
+ if(selected===null)return toast("Select an object first");
+ saveHistory();objects=objects.filter(o=>o.id!==selected);
+ selected=null;render();
+};
+document.getElementById("duplicate").onclick=()=>{
+ const o=objects.find(x=>x.id===selected);
+ if(!o)return toast("Select an object first");
+ saveHistory();
+ const copy=JSON.parse(JSON.stringify(o));
+ copy.id="shape-"+objectCounter++;
+ copy.points=copy.points.map(p=>({x:p.x+25,y:p.y+25}));
+ objects.push(copy);selected=copy.id;render();
+};
+
+document.getElementById("bringFront").onclick=()=>{
+ const i=objects.findIndex(o=>o.id===selected);
+ if(i<0)return;
+ saveHistory();const [o]=objects.splice(i,1);objects.push(o);render();
+};
+document.getElementById("sendBack").onclick=()=>{
+ const i=objects.findIndex(o=>o.id===selected);
+ if(i<0)return;
+ saveHistory();const [o]=objects.splice(i,1);objects.unshift(o);render();
+};
+document.getElementById("closeProps").onclick=()=>{
+ selected=null;render();
+};
+
+function getJSON(){
+ return {
+  project:"BLUCKY PRIME",
+  application:"Fold Profile Studio",
+  schema_version:1,
+  units:"editor_units",
+  coordinate_system:"2D side view; x right; y down",
+  objects:objects,
+  selected_id:selected,
+  export_time:new Date().toISOString()
+ };
+}
+
+function download(name,data,type){
+ const blob=new Blob([data],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+document.getElementById("export").onclick=()=>{
+ download("blucky-fold-profile.json",JSON.stringify(getJSON(),null,2),"application/json");
+ toast("JSON exported");
+};
+
+document.getElementById("exportSVG").onclick=()=>{
+ const copy=svg.cloneNode(true);
+ copy.setAttribute("xmlns",NS);
+ download("blucky-fold-profile.svg",new XMLSerializer().serializeToString(copy),"image/svg+xml");
+};
+
+document.getElementById("import").onclick=()=>{
+ document.getElementById("fileInput").click();
+};
+document.getElementById("fileInput").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!Array.isArray(data.objects))throw new Error("Invalid profile JSON");
+  saveHistory();objects=data.objects;
+  selected=data.selected_id||null;
+  objectCounter=objects.length+1;
+  render();toast("Profile imported");
+ }catch(err){toast("Import error: "+err.message)}
+ e.target.value="";
+};
+
+document.getElementById("reset").onclick=()=>{
+ if(!confirm("Clear the entire drawing?"))return;
+ saveHistory();objects=[];selected=null;
+ zoom=1;tx=0;ty=0;render();toast("Workspace reset");
+};
+
+// Keyboard shortcuts
+window.addEventListener("keydown",e=>{
+ if(["INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;
+ if(e.key==="Escape"){selected=null;render()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redo()}
+ if(e.key==="Delete"||e.key==="Backspace")document.getElementById("delete").click();
+ if(e.key.toLowerCase()==="l")setTool("line");
+ if(e.key.toLowerCase()==="v")setTool("select");
+ if(e.key.toLowerCase()==="n")setTool("nodes");
+ if(e.key.toLowerCase()==="h")setTool("pan");
+});
+
+render();
+document.getElementById("fit").click();
+})();
+</script>
+</body>
+</html>
